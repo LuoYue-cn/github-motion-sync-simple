@@ -61,6 +61,7 @@ interface IssueOverrides {
 	title?: string;
 	body?: string | null;
 	state?: string;
+	milestone?: { due_on?: string | null } | null;
 }
 
 export function issuePayload(action: string, issue: IssueOverrides = {}, sender: string = SENDER) {
@@ -74,6 +75,7 @@ export function issuePayload(action: string, issue: IssueOverrides = {}, sender:
 			body: issue.body === undefined ? "Steps to reproduce" : issue.body,
 			state: issue.state ?? "open",
 			html_url: `https://github.com/${REPO.full_name}/issues/${number}`,
+			...(issue.milestone === undefined ? {} : { milestone: issue.milestone }),
 		},
 		repository: { ...REPO },
 		sender: { login: sender },

@@ -89,6 +89,19 @@ describe("first issue in a new repo", () => {
 		expect(tasks[0]).toMatchObject({ github_issue_id: "1001.0", github_user_id: SENDER, motion_task_id: "task_1" });
 	});
 
+	it("uses a GitHub milestone due date and enables Motion auto scheduling (#2)", async () => {
+		const motion = mockMotion();
+		const dueDate = "2026-12-31T00:00:00Z";
+
+		const res = await sendIssueEvent(issuePayload("opened", { milestone: { due_on: dueDate } }));
+
+		expect(res.status).toBe(200);
+		expect(motion.find("POST", "tasks")[0].body).toMatchObject({
+			dueDate,
+			autoScheduled: {},
+		});
+	});
+
 	// #29: github_repo_id holds the GitHub repo ID, bound as the same JS number
 	// as repo_project_map.github_repo_id, so both columns store "<n>.0".
 	it("stores the GitHub repo ID in issue_task_map.github_repo_id (#29)", async () => {
@@ -133,6 +146,22 @@ describe("later events for a mapped issue", () => {
 		});
 		expect(motion.find("POST", "")).toHaveLength(0);
 		expect(await rows("issue_task_map")).toHaveLength(1);
+	});
+
+	it("PATCHes milestone scheduling on an edited issue without changing its status or project (#2)", async () => {
+		await seedOpenedIssue();
+		const motion = mockMotion();
+		const dueDate = "2026-12-31T00:00:00Z";
+
+		const res = await sendIssueEvent(issuePayload("edited", { milestone: { due_on: dueDate } }));
+
+		expect(res.status).toBe(200);
+		expect(motion.find("PATCH", "tasks/task_1")[0].body).toEqual({
+			name: "Found a bug",
+			description: `${ISSUE_URL}\n\nSteps to reproduce`,
+			dueDate,
+			autoScheduled: {},
+		});
 	});
 
 	it("PATCHes the existing task with status when the issue is closed", async () => {
@@ -209,7 +238,7 @@ describe("later events for a mapped issue", () => {
 
 // #31: only opened, edited, closed and reopened sync.
 describe("issue actions", () => {
-	for (const action of ["labeled", "deleted", "assigned"]) {
+	for (const action of ["labeled", "deleted", "assigned", "milestoned", "demilestoned"]) {
 		it(`ignores the ${action} action on a mapped issue without calling Motion or writing D1 (#31)`, async () => {
 			await seedOpenedIssue();
 			const before = {
@@ -291,6 +320,17 @@ describe("issue actions", () => {
 		const motion = mockMotion();
 
 		const res = await sendIssueEvent({ ...issuePayload("opened"), action: 7 });
+
+		expect(res.status).toBe(400);
+		expect(motion.calls).toHaveLength(0);
+	});
+
+	it("returns 400 when a milestone due date is not a string", async () => {
+		const motion = mockMotion();
+		const payload = issuePayload("opened");
+		(payload.issue as unknown as { milestone: unknown }).milestone = { due_on: 123 };
+
+		const res = await sendIssueEvent(payload);
 
 		expect(res.status).toBe(400);
 		expect(motion.calls).toHaveLength(0);

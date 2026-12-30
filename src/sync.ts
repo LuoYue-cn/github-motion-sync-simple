@@ -13,6 +13,9 @@ export interface Issue {
 	state: string;
 	id: db.GitHubId;
 	html_url: string;
+	// GitHub includes milestone.due_on in issue webhook payloads when the
+	// issue is assigned to a milestone. It can be null when the milestone has no due date.
+	milestone?: { due_on?: string | null } | null;
 }
 
 // The issues webhook actions that sync to Motion. Every other action (labeled,
@@ -167,6 +170,10 @@ export async function syncIssueToMotion(
 ): Promise<void> {
 	try {
 		const { defaultStatus, resolveStatus: resolvedStatus } = await ensureWorkspaceData(env, workspaceId, motionApiKey);
+		const milestoneDueDate = issue.milestone?.due_on;
+		const milestoneScheduling: Pick<motion.MotionTaskInput, "dueDate" | "autoScheduled"> = milestoneDueDate
+			? { dueDate: milestoneDueDate, autoScheduled: {} }
+			: {};
 
 		const taskData: motion.MotionTaskInput = {
 			name: issue.title,
@@ -174,11 +181,18 @@ export async function syncIssueToMotion(
 			status: issue.state === "closed" ? resolvedStatus : defaultStatus,
 			projectId,
 			workspaceId,
+			...milestoneScheduling,
 		};
 
 		const { workspaceId: _workspaceId, ...fullPatch } = taskData;
 		const patch: motion.MotionTaskPatch =
-			action === "edited" ? { name: taskData.name, description: taskData.description } : fullPatch;
+			action === "edited"
+				? {
+						name: taskData.name,
+						description: taskData.description,
+						...milestoneScheduling,
+					}
+				: fullPatch;
 
 		const task: TaskContext = { env, issue, repoId, taskData, patch, motionApiKey, githubUserId };
 

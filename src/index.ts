@@ -21,6 +21,12 @@ function isObject(value: unknown): value is Record<string, unknown> {
 	return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
+function isMilestone(value: unknown): value is Issue["milestone"] {
+	if (value === undefined || value === null) return true;
+	if (!isObject(value)) return false;
+	return value.due_on === undefined || value.due_on === null || typeof value.due_on === "string";
+}
+
 function isRepository(value: Record<string, unknown>): value is Record<string, unknown> & Repository {
 	return typeof value.id === "number" && typeof value.name === "string" && typeof value.full_name === "string";
 }
@@ -31,7 +37,8 @@ function isIssue(value: Record<string, unknown>): value is Record<string, unknow
 		typeof value.title === "string" &&
 		typeof value.state === "string" &&
 		typeof value.html_url === "string" &&
-		(value.body === undefined || value.body === null || typeof value.body === "string")
+		(value.body === undefined || value.body === null || typeof value.body === "string") &&
+		isMilestone(value.milestone)
 	);
 }
 

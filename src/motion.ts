@@ -10,12 +10,20 @@ export interface MotionTaskInput {
 	status: string;
 	projectId: string;
 	workspaceId: string;
+	dueDate?: string;
+	autoScheduled?: MotionAutoScheduled | null;
+}
+
+export interface MotionAutoScheduled {
+	startDate?: string;
+	deadlineType?: "HARD" | "SOFT" | "NONE";
+	schedule?: string;
 }
 
 // Fields sent when updating a task. Motion's PATCH body omits workspaceId, and
 // fields left out of the patch are not changed.
 export type MotionTaskPatch = Pick<MotionTaskInput, "name" | "description"> &
-	Partial<Pick<MotionTaskInput, "status" | "projectId">>;
+	Partial<Pick<MotionTaskInput, "status" | "projectId" | "dueDate" | "autoScheduled">>;
 
 export interface MotionProject {
 	id: string;
